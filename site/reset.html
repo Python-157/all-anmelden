@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passwort zurücksetzen</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="box">
+    <h1>Passwort zurücksetzen</h1>
+
+    <div id="requestBox">
+        <p>Gib deine E-Mail-Adresse ein.</p>
+
+        <form id="requestForm">
+            <input
+                id="email"
+                type="email"
+                placeholder="E-Mail"
+                required
+            >
+
+            <button type="submit">
+                Wiederherstellungslink senden
+            </button>
+        </form>
+    </div>
+
+    <div id="updateBox" hidden>
+        <p>Lege dein neues Passwort fest.</p>
+
+        <form id="updateForm">
+            <input
+                id="newPassword"
+                type="password"
+                placeholder="Neues Passwort"
+                minlength="8"
+                required
+            >
+
+            <input
+                id="repeatPassword"
+                type="password"
+                placeholder="Passwort wiederholen"
+                minlength="8"
+                required
+            >
+
+            <button type="submit">
+                Passwort speichern
+            </button>
+        </form>
+    </div>
+
+    <p id="message" role="status"></p>
+
+    <a href="login.html">Zur Anmeldung</a>
+</div>
+
+<script type="module">
+import {
+    account,
+    page,
+    show
+} from "./appwrite.js";
+
+const params = new URLSearchParams(location.search);
+
+const userId = params.get("userId");
+const secret = params.get("secret");
+
+const requestBox = document.getElementById("requestBox");
+const updateBox = document.getElementById("updateBox");
+
+if (userId && secret) {
+    requestBox.hidden = true;
+    updateBox.hidden = false;
+}
+
+document.getElementById("requestForm").addEventListener(
+    "submit",
+    async event => {
+        event.preventDefault();
+
+        try {
+            await account.createRecovery({
+                email: document.getElementById("email").value.trim(),
+                url: page("reset.html")
+            });
+
+            show(
+                "Falls für diese E-Mail ein Konto existiert, " +
+                "erhältst du einen Wiederherstellungslink."
+            );
+
+        } catch (error) {
+            show(error.message, true);
+        }
+    }
+);
+
+document.getElementById("updateForm").addEventListener(
+    "submit",
+    async event => {
+        event.preventDefault();
+
+        const password =
+            document.getElementById("newPassword").value;
+
+        const repeat =
+            document.getElementById("repeatPassword").value;
+
+        if (password !== repeat) {
+            show("Die Passwörter stimmen nicht überein.", true);
+            return;
+        }
+
+        try {
+            await account.updateRecovery({
+                userId,
+                secret,
+                password
+            });
+
+            history.replaceState(null, "", location.pathname);
+
+            show("Passwort erfolgreich geändert!");
+
+            updateBox.hidden = true;
+
+        } catch (error) {
+            show(error.message, true);
+        }
+    }
+);
+</script>
+
+</body>
+</html>
