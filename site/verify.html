@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-Mail bestätigen</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="box">
+    <h1>E-Mail bestätigen</h1>
+
+    <p id="message" role="status">
+        Bestätigung wird überprüft ...
+    </p>
+
+    <a class="button" href="dashboard.html">
+        Zum Dashboard
+    </a>
+
+    <a class="button" href="login.html">
+        Zur Anmeldung
+    </a>
+</div>
+
+<script type="module">
+import {
+    account,
+    show
+} from "./appwrite.js";
+
+const params = new URLSearchParams(location.search);
+
+const userId = params.get("userId");
+const secret = params.get("secret");
+
+async function verify() {
+    if (!userId || !secret) {
+        show("Ungültiger Bestätigungslink.", true);
+        return;
+    }
+
+    try {
+        await account.updateVerification({
+            userId,
+            secret
+        });
+
+        history.replaceState(
+            null,
+            "",
+            location.pathname
+        );
+
+        show("Deine E-Mail wurde erfolgreich bestätigt!");
+
+    } catch (error) {
+        show(error.message, true);
+    }
+}
+
+verify();
+</script>
+
+</body>
+</html>
