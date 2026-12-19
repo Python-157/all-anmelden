@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Dashboard</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+}
+
+header {
+    background: #1c2940;
+    padding: 20px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+header h2 {
+    margin: 0;
+}
+
+.container {
+    max-width: 1000px;
+    margin: 40px auto;
+    padding: 20px;
+}
+
+.card {
+    background: #1c2940;
+    padding: 25px;
+    border-radius: 15px;
+    margin-bottom: 20px;
+    overflow-wrap: anywhere;
+}
+
+.card h3 {
+    color: #8fa6ff;
+}
+
+button {
+    background: #4564ee;
+    color: white;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #344ccc;
+}
+
+.logout {
+    background: #e54848;
+}
+
+.logout:hover {
+    background: #bf3030;
+}
+
+.info {
+    color: #b9c6dc;
+}
+
+#status {
+    color: #a6baff;
+}
+
+#error {
+    color: #ff8888;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>Mein Dashboard</h2>
+    <button class="logout" id="logout">Abmelden</button>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h1 id="welcome">Willkommen!</h1>
+        <p id="status">Benutzerdaten werden geladen ...</p>
+        <p id="error" role="alert"></p>
+    </div>
+
+    <div class="card">
+        <h3>Mein Konto</h3>
+
+        <p>
+            <strong>Benutzername:</strong>
+            <span class="info" id="username">Lädt ...</span>
+        </p>
+
+        <p>
+            <strong>E-Mail:</strong>
+            <span class="info" id="email">Lädt ...</span>
+        </p>
+
+        <p>
+            <strong>Benutzer-ID:</strong>
+            <span class="info" id="userid">Lädt ...</span>
+        </p>
+
+        <p>
+            <strong>E-Mail bestätigt:</strong>
+            <span class="info" id="verified">Lädt ...</span>
+        </p>
+    </div>
+
+    <div class="card">
+        <h3>Sitzung</h3>
+        <p id="session">Sitzung wird überprüft ...</p>
+    </div>
+
+</div>
+
+<script type="module">
+
+import {
+    Client,
+    Account
+} from "https://cdn.jsdelivr.net/npm/appwrite@21.5.0/+esm";
+
+// APPWRITE KONFIGURATION
+
+const client = new Client()
+    .setEndpoint("https://fra.cloud.appwrite.io/v1")
+    .setProject("6b26ece4003837a344b4");
+
+const account = new Account(client);
+
+// HTML ELEMENTE
+
+const welcome = document.getElementById("welcome");
+const status = document.getElementById("status");
+const errorBox = document.getElementById("error");
+
+const username = document.getElementById("username");
+const email = document.getElementById("email");
+const userid = document.getElementById("userid");
+const verified = document.getElementById("verified");
+
+const session = document.getElementById("session");
+const logout = document.getElementById("logout");
+
+// BENUTZER LADEN
+
+async function loadDashboard() {
+
+    try {
+
+        const user = await account.get();
+
+        welcome.textContent =
+            "Willkommen, " + (user.name || user.email) + "!";
+
+        username.textContent = user.name || "Kein Benutzername";
+        email.textContent = user.email;
+        userid.textContent = user.$id;
+
+        verified.textContent =
+            user.emailVerification ? "Ja" : "Nein";
+
+        status.textContent = "Du bist angemeldet.";
+
+        session.textContent = "Aktive Anmeldung";
+
+    } catch (error) {
+
+        console.error(error);
+
+        window.location.replace("login.html");
+
+    }
+}
+
+// ABMELDEN
+
+logout.addEventListener("click", async () => {
+
+    logout.disabled = true;
+
+    try {
+
+        await account.deleteSession({
+            sessionId: "current"
+        });
+
+        window.location.replace("login.html");
+
+    } catch (error) {
+
+        errorBox.textContent =
+            "Abmelden fehlgeschlagen: " + error.message;
+
+        logout.disabled = false;
+
+    }
+
+});
+
+// START
+
+loadDashboard();
+
+</script>
+
+</body>
+</html>
