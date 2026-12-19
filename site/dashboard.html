@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="box wide">
+    <h1>Mein Konto</h1>
+
+    <p id="welcome">Benutzerdaten werden geladen ...</p>
+    <p id="message" role="status"></p>
+
+    <div id="content" hidden>
+
+        <div class="section">
+            <h2>Kontoinformationen</h2>
+
+            <p>
+                Benutzername:
+                <strong class="value" id="username"></strong>
+            </p>
+
+            <p>
+                E-Mail:
+                <strong class="value" id="email"></strong>
+            </p>
+
+            <p>
+                Benutzer-ID:
+                <span class="value" id="userid"></span>
+            </p>
+
+            <p>
+                E-Mail bestätigt:
+                <strong id="verified"></strong>
+            </p>
+
+            <button id="verifyButton">
+                Bestätigungs-E-Mail senden
+            </button>
+        </div>
+
+        <div class="section">
+            <h2>Benutzername ändern</h2>
+
+            <form id="nameForm">
+                <input
+                    id="newName"
+                    placeholder="Neuer Benutzername"
+                    maxlength="128"
+                    required
+                >
+
+                <button type="submit">
+                    Benutzername speichern
+                </button>
+            </form>
+        </div>
+
+        <div class="section">
+            <h2>Passwort ändern</h2>
+
+            <form id="passwordForm">
+                <input
+                    id="oldPassword"
+                    type="password"
+                    placeholder="Aktuelles Passwort"
+                    required
+                >
+
+                <input
+                    id="newPassword"
+                    type="password"
+                    placeholder="Neues Passwort"
+                    minlength="8"
+                    required
+                >
+
+                <button type="submit">
+                    Passwort ändern
+                </button>
+            </form>
+
+            <p class="small">
+                Bei Social-Login-Konten kannst du stattdessen
+                die Passwort-Wiederherstellung verwenden.
+            </p>
+
+            <a href="reset.html">
+                Passwort vergessen?
+            </a>
+        </div>
+
+        <div class="section">
+            <h2>E-Mail ändern</h2>
+
+            <form id="emailForm">
+                <input
+                    id="newEmail"
+                    type="email"
+                    placeholder="Neue E-Mail-Adresse"
+                    required
+                >
+
+                <input
+                    id="emailPassword"
+                    type="password"
+                    placeholder="Aktuelles Passwort"
+                    required
+                >
+
+                <button type="submit">
+                    E-Mail ändern
+                </button>
+            </form>
+        </div>
+
+        <div class="section">
+            <h2>Navigation</h2>
+
+            <button id="websiteButton">
+                Zur Website
+            </button>
+
+            <button class="danger" id="logoutButton">
+                Abmelden
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<script type="module">
+import {
+    account,
+    requireUser,
+    sendVerification,
+    openWebsite,
+    show
+} from "./appwrite.js";
+
+const content = document.getElementById("content");
+
+async function loadUser() {
+    const user = await requireUser();
+
+    if (!user) return;
+
+    document.getElementById("welcome").textContent =
+        "Willkommen, " + (user.name || user.email) + "!";
+
+    document.getElementById("username").textContent =
+        user.name || "Nicht angegeben";
+
+    document.getElementById("email").textContent =
+        user.email;
+
+    document.getElementById("userid").textContent =
+        user.$id;
+
+    document.getElementById("verified").textContent =
+        user.emailVerification ? "Ja" : "Nein";
+
+    document.getElementById("verifyButton").hidden =
+        user.emailVerification;
+
+    content.hidden = false;
+}
+
+document.getElementById("nameForm").addEventListener(
+    "submit",
+    async event => {
+        event.preventDefault();
+
+        const name =
+            document.getElementById("newName").value.trim();
+
+        try {
+            await account.updateName({ name });
+
+            show("Benutzername erfolgreich geändert!");
+            await loadUser();
+
+        } catch (error) {
+            show(error.message, true);
+        }
+    }
+);
+
+document.getElementById("passwordForm").addEventListener(
+    "submit",
+    async event => {
+        event.preventDefault();
+
+        const oldPassword =
+            document.getElementById("oldPassword").value;
+
+        const password =
+            document.getElementById("newPassword").value;
+
+        try {
+            await account.updatePassword({
+                password,
+                oldPassword
+            });
+
+            show("Passwort erfolgreich geändert!");
+
+            event.target.reset();
+
+        } catch (error) {
+            show(error.message, true);
+        }
+    }
+);
+
+document.getElementById("emailForm").addEventListener(
+    "submit",
+    async event => {
+        event.preventDefault();
+
+        const email =
+            document.getElementById("newEmail").value.trim();
+
+        const password =
+            document.getElementById("emailPassword").value;
+
+        try {
+            await account.updateEmail({
+                email,
+                password
+            });
+
+            show(
+                "E-Mail geändert. Bitte bestätige " +
+                "deine neue E-Mail-Adresse."
+            );
+
+            event.target.reset();
+
+            await loadUser();
+
+            await sendVerification();
+
+        } catch (error) {
+            show(error.message, true);
+        }
+    }
+);
+
+document.getElementById("verifyButton").addEventListener(
+    "click",
+    async () => {
+        try {
+            await sendVerification();
+
+            show("Bestätigungs-E-Mail wurde angefordert.");
+
+        } catch (error) {
+            show(error.message, true);
+        }
+    }
+);
+
+document.getElementById("websiteButton").addEventListener(
+    "click",
+    async () => {
+        try {
+            await openWebsite();
+        } catch (error) {
+            show(error.message, true);
+        }
+    }
+);
+
+document.getElementById("logoutButton").addEventListener(
+    "click",
+    async () => {
+        try {
+            await account.deleteSession({
+                sessionId: "current"
+            });
+
+            location.replace("login.html");
+
+        } catch (error) {
+            show(error.message, true);
+        }
+    }
+);
+
+loadUser();
+</script>
+
+</body>
+</html>
