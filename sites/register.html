@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registrieren</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    font-family: Arial, sans-serif;
+    background: #101827;
+}
+.box {
+    background: white;
+    padding: 30px;
+    width: 350px;
+    max-width: 95%;
+    border-radius: 15px;
+    text-align: center;
+}
+input, button {
+    width: 100%;
+    padding: 13px;
+    margin: 7px 0;
+    border-radius: 8px;
+    font-size: 15px;
+}
+input { border: 1px solid #ccc; }
+button {
+    border: none;
+    background: #4564ee;
+    color: white;
+    cursor: pointer;
+}
+.social {
+    background: #edf0f7;
+    color: #222;
+}
+#message { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+
+<div class="box">
+    <h2>Konto erstellen</h2>
+
+    <form id="registerForm">
+        <input id="username" placeholder="Benutzername" required>
+        <input id="email" type="email" placeholder="E-Mail" required>
+        <input id="password" type="password"
+               placeholder="Passwort (mind. 8 Zeichen)"
+               minlength="8" required>
+
+        <button type="submit">Registrieren</button>
+    </form>
+
+    <p>Oder registrieren mit</p>
+
+    <button class="social" onclick="oauth('google')">Google</button>
+    <button class="social" onclick="oauth('discord')">Discord</button>
+    <button class="social" onclick="oauth('github')">GitHub</button>
+
+    <p id="message"></p>
+
+    <p>Schon ein Konto? <a href="login.html">Anmelden</a></p>
+</div>
+
+<script type="module">
+import {
+    Client,
+    Account,
+    ID,
+    OAuthProvider
+} from "https://cdn.jsdelivr.net/npm/appwrite@21.5.0/+esm";
+
+const client = new Client()
+    .setEndpoint("https://fra.cloud.appwrite.io/v1")
+    .setProject("6b26ece4003837a344b4");
+
+const account = new Account(client);
+
+const message = document.getElementById("message");
+
+document.getElementById("registerForm").addEventListener(
+    "submit",
+    async (event) => {
+        event.preventDefault();
+
+        const name = document.getElementById("username").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        try {
+            await account.create({
+                userId: ID.unique(),
+                email: email,
+                password: password,
+                name: name
+            });
+
+            await account.createEmailPasswordSession({
+                email: email,
+                password: password
+            });
+
+            message.style.color = "green";
+            message.textContent = "Erfolgreich registriert!";
+
+        } catch (error) {
+            message.style.color = "red";
+            message.textContent = error.message;
+        }
+    }
+);
+
+const providers = {
+    google: OAuthProvider.Google,
+    discord: OAuthProvider.Discord,
+    github: OAuthProvider.Github
+};
+
+window.oauth = async function(provider) {
+    try {
+        await account.createOAuth2Session({
+            provider: providers[provider],
+            success: window.location.href.split("?")[0],
+            failure: window.location.href.split("?")[0] + "?error=oauth"
+        });
+    } catch (error) {
+        message.textContent = error.message;
+    }
+};
+</script>
+
+</body>
+</html>
