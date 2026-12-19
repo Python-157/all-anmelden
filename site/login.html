@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anmelden</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="box">
+    <h1>Anmelden</h1>
+    <p>Willkommen zurück!</p>
+
+    <form id="form">
+        <input
+            id="email"
+            type="email"
+            placeholder="E-Mail"
+            autocomplete="email"
+            required
+        >
+
+        <input
+            id="password"
+            type="password"
+            placeholder="Passwort"
+            autocomplete="current-password"
+            required
+        >
+
+        <button type="submit">Anmelden</button>
+    </form>
+
+    <button id="resend" hidden>
+        Bestätigungs-E-Mail erneut senden
+    </button>
+
+    <p>
+        <a href="reset.html">Passwort vergessen?</a>
+    </p>
+
+    <p>Oder anmelden mit:</p>
+
+    <button class="social" data-oauth="google">Google</button>
+    <button class="social" data-oauth="discord">Discord</button>
+    <button class="social" data-oauth="github">GitHub</button>
+
+    <p id="message" role="status"></p>
+
+    <p>
+        Noch kein Konto?
+        <a href="register.html">Registrieren</a>
+    </p>
+</div>
+
+<script type="module">
+import {
+    account,
+    oauth,
+    show,
+    sendVerification,
+    openWebsite,
+    getUser
+} from "./appwrite.js";
+
+const form = document.getElementById("form");
+const resend = document.getElementById("resend");
+
+form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = form.querySelector("button");
+    button.disabled = true;
+
+    try {
+        const existing = await getUser();
+
+        if (!existing) {
+            await account.createEmailPasswordSession({
+                email: document.getElementById("email").value.trim(),
+                password: document.getElementById("password").value
+            });
+        }
+
+        const user = await account.get();
+
+        if (!user.emailVerification) {
+            resend.hidden = false;
+
+            show(
+                "Bitte bestätige zuerst deine E-Mail-Adresse.",
+                true
+            );
+
+            return;
+        }
+
+        await openWebsite();
+
+    } catch (error) {
+        show(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+});
+
+resend.addEventListener("click", async () => {
+    try {
+        await sendVerification();
+        show("Bestätigungs-E-Mail wurde angefordert.");
+    } catch (error) {
+        show(error.message, true);
+    }
+});
+
+document.querySelectorAll("[data-oauth]").forEach(button => {
+    button.addEventListener("click", async () => {
+        try {
+            await oauth(button.dataset.oauth);
+        } catch (error) {
+            show(error.message, true);
+        }
+    });
+});
+
+if (new URLSearchParams(location.search).get("oauth") === "failed") {
+    show("Die Anmeldung über den Anbieter ist fehlgeschlagen.", true);
+}
+</script>
+
+</body>
+</html>
