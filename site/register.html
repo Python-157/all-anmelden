@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registrieren</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="box">
+    <h1>Registrieren</h1>
+    <p>Erstelle dein Konto.</p>
+
+    <form id="form">
+        <input
+            id="name"
+            placeholder="Benutzername"
+            maxlength="128"
+            required
+        >
+
+        <input
+            id="email"
+            type="email"
+            placeholder="E-Mail"
+            autocomplete="email"
+            required
+        >
+
+        <input
+            id="password"
+            type="password"
+            placeholder="Passwort (mindestens 8 Zeichen)"
+            minlength="8"
+            autocomplete="new-password"
+            required
+        >
+
+        <button type="submit">Registrieren</button>
+    </form>
+
+    <p>Oder registrieren mit:</p>
+
+    <button class="social" data-oauth="google">Google</button>
+    <button class="social" data-oauth="discord">Discord</button>
+    <button class="social" data-oauth="github">GitHub</button>
+
+    <p id="message" role="status"></p>
+
+    <p>
+        Schon ein Konto?
+        <a href="login.html">Anmelden</a>
+    </p>
+</div>
+
+<script type="module">
+import {
+    account,
+    ID,
+    oauth,
+    show,
+    sendVerification
+} from "./appwrite.js";
+
+const form = document.getElementById("form");
+
+form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = form.querySelector("button");
+    button.disabled = true;
+
+    const name = document.getElementById("name").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    try {
+        await account.create({
+            userId: ID.unique(),
+            email,
+            password,
+            name
+        });
+
+        await account.createEmailPasswordSession({
+            email,
+            password
+        });
+
+        await sendVerification();
+
+        show(
+            "Konto erstellt! Bitte bestätige deine E-Mail. " +
+            "Prüfe auch deinen Spam-Ordner."
+        );
+
+        form.hidden = true;
+
+    } catch (error) {
+        show(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+});
+
+document.querySelectorAll("[data-oauth]").forEach(button => {
+    button.addEventListener("click", async () => {
+        try {
+            await oauth(button.dataset.oauth);
+        } catch (error) {
+            show(error.message, true);
+        }
+    });
+});
+</script>
+
+</body>
+</html>
