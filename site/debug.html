@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appwrite Debug</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 25px;
+    background: #101827;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 750px;
+    margin: auto;
+}
+
+.box {
+    background: #1c2940;
+    padding: 22px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+h1 {
+    color: #86a0ff;
+}
+
+button {
+    padding: 12px 18px;
+    margin: 5px;
+    background: #4564ee;
+    border: none;
+    border-radius: 8px;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #3450ca;
+}
+
+button:disabled {
+    opacity: 0.6;
+}
+
+input, textarea {
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    border-radius: 8px;
+    border: 1px solid #52627d;
+    background: #0b1220;
+    color: #7ef5a7;
+    font-family: Consolas, monospace;
+}
+
+textarea {
+    height: 300px;
+    resize: vertical;
+}
+
+label {
+    display: block;
+    margin-top: 12px;
+}
+
+.ok {
+    color: #75e6a2;
+}
+
+.error {
+    color: #ff7979;
+}
+
+a {
+    color: #a6b7ff;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Appwrite Debug Console</h1>
+
+    <div class="box">
+        <h2>Konfiguration</h2>
+
+        <label for="project">Projekt-ID</label>
+        <input
+            id="project"
+            value="6b26ece4003837a344b4"
+        >
+
+        <label for="endpoint">API-Endpoint</label>
+        <input
+            id="endpoint"
+            value="https://fra.cloud.appwrite.io/v1"
+        >
+
+        <button id="connect">
+            Verbindung testen
+        </button>
+
+        <p id="connectionStatus"></p>
+    </div>
+
+    <div class="box">
+        <h2>Account Debug</h2>
+
+        <button id="accountTest">
+            Account überprüfen
+        </button>
+
+        <button id="verificationTest">
+            Bestätigungs-E-Mail senden
+        </button>
+
+        <button id="allTests">
+            Alle Tests ausführen
+        </button>
+    </div>
+
+    <div class="box">
+        <h2>Debug-Protokoll</h2>
+
+        <textarea
+            id="console"
+            readonly
+            placeholder="Hier erscheinen die Debug-Ergebnisse ..."
+        ></textarea>
+
+        <button id="copy">
+            Debug-Text kopieren
+        </button>
+
+        <button id="clear">
+            Konsole leeren
+        </button>
+    </div>
+
+    <div class="box">
+        <h2>Navigation</h2>
+
+        <p>
+            <a href="login.html">Zur Anmeldung</a>
+        </p>
+
+        <p>
+            <a href="dashboard.html">Zum Dashboard</a>
+        </p>
+    </div>
+
+</div>
+
+<script type="module">
+
+import {
+    Client,
+    Account
+} from "https://cdn.jsdelivr.net/npm/appwrite@21.5.0/+esm";
+
+const output = document.getElementById("console");
+
+let account;
+
+function log(text) {
+    const time = new Date().toLocaleTimeString("de-DE");
+
+    output.value += `[${time}] ${text}\n`;
+    output.scrollTop = output.scrollHeight;
+}
+
+function logError(error) {
+    log("FEHLER: " + (error.message || String(error)));
+    log("CODE: " + (error.code ?? "Unbekannt"));
+    log("TYPE: " + (error.type ?? "Unbekannt"));
+}
+
+function init() {
+    const project = document.getElementById("project").value.trim();
+    const endpoint = document.getElementById("endpoint").value.trim();
+
+    if (!project || !endpoint.startsWith("https://")) {
+        throw new Error("Projekt-ID oder HTTPS-Endpoint ungültig.");
+    }
+
+    const client = new Client()
+        .setEndpoint(endpoint)
+        .setProject(project);
+
+    account = new Account(client);
+
+    log("SDK initialisiert.");
+    log("Projekt: " + project);
+    log("Endpoint: " + endpoint);
+}
+
+async function testConnection() {
+    log("=== VERBINDUNGSTEST ===");
+
+    try {
+        init();
+
+        // Ohne Anmeldung kann account.get() mit 401 antworten.
+        // Das ist kein Verbindungsfehler.
+        await account.get();
+
+        log("OK: Appwrite erreichbar und Sitzung aktiv.");
+
+        document.getElementById("connectionStatus").textContent =
+            "Verbindung erfolgreich";
+
+    } catch (error) {
+        if (error.code === 401) {
+            log("OK: Appwrite antwortet.");
+            log("Keine aktive Anmeldung vorhanden.");
+
+            document.getElementById("connectionStatus").textContent =
+                "Server erreichbar, nicht angemeldet.";
+        } else {
+            logError(error);
+
+            document.getElementById("connectionStatus").textContent =
+                "Verbindung fehlgeschlagen.";
+        }
+    }
+}
+
+async function testAccount() {
+    log("=== ACCOUNT TEST ===");
+
+    try {
+        init();
+
+        const user = await account.get();
+
+        log("Account gefunden.");
+        log("Benutzer-ID: " + user.$id);
+        log("Name: " + user.name);
+        log("E-Mail: " + user.email);
+
+        log(
+            "E-Mail bestätigt: " +
+            (user.emailVerification ? "JA" : "NEIN")
+        );
+
+    } catch (error) {
+        logError(error);
+    }
+}
+
+async function testVerification() {
+    log("=== E-MAIL TEST ===");
+
+    try {
+        init();
+
+        const user = await account.get();
+
+        if (user.emailVerification) {
+            log("E-Mail ist bereits bestätigt.");
+            return;
+        }
+
+        const verifyUrl =
+            new URL("verify.html", location.href).href;
+
+        log("Bestätigungslink-Ziel: " + verifyUrl);
+        log("Fordere E-Mail bei Appwrite an ...");
+
+        await account.createVerification({
+            url: verifyUrl
+        });
+
+        log("OK: Appwrite hat die Anfrage angenommen.");
+        log("Bitte Posteingang und Spam prüfen.");
+        log("Hinweis: Annahme bedeutet nicht garantierte Zustellung.");
+
+    } catch (error) {
+        logError(error);
+    }
+}
+
+async function runAll() {
+    log("========== DEBUG START ==========");
+
+    await testConnection();
+    await testAccount();
+    await testVerification();
+
+    log("========== DEBUG ENDE ==========");
+}
+
+document.getElementById("connect").addEventListener(
+    "click",
+    testConnection
+);
+
+document.getElementById("accountTest").addEventListener(
+    "click",
+    testAccount
+);
+
+document.getElementById("verificationTest").addEventListener(
+    "click",
+    testVerification
+);
+
+document.getElementById("allTests").addEventListener(
+    "click",
+    async event => {
+        event.target.disabled = true;
+
+        try {
+            await runAll();
+        } finally {
+            event.target.disabled = false;
+        }
+    }
+);
+
+document.getElementById("clear").addEventListener(
+    "click",
+    () => {
+        output.value = "";
+    }
+);
+
+document.getElementById("copy").addEventListener(
+    "click",
+    async () => {
+        try {
+            await navigator.clipboard.writeText(output.value);
+            alert("Debug-Protokoll kopiert!");
+        } catch {
+            output.select();
+            alert("Text markieren und mit Strg+C kopieren.");
+        }
+    }
+);
+
+log("Debug Console gestartet.");
+
+</script>
+
+</body>
+</html>
