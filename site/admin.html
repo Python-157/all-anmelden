@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Admin Dashboard</title>
+<link rel="stylesheet" href="style.css">
+
+<style>
+.admin-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+}
+
+.admin-card {
+    background: #101827;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #34435e;
+}
+
+.admin-card h3 {
+    color: #94aaff;
+}
+
+.admin-card p {
+    overflow-wrap: anywhere;
+}
+
+.admin-card a {
+    display: block;
+    padding: 12px;
+    background: #4564ee;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+    text-align: center;
+}
+
+.admin-card a:hover {
+    background: #344dcc;
+}
+
+@media (max-width: 550px) {
+    .admin-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<main class="box wide">
+
+    <h1>Admin Dashboard</h1>
+
+    <p id="message" role="status">
+        Administrator wird überprüft ...
+    </p>
+
+    <div id="adminContent" hidden>
+
+        <h2 id="welcome">Willkommen!</h2>
+
+        <div class="admin-grid">
+
+            <div class="admin-card">
+                <h3>Administrator</h3>
+                <p id="adminName"></p>
+                <p id="adminEmail"></p>
+            </div>
+
+            <div class="admin-card">
+                <h3>Projekt</h3>
+                <p>Appwrite-Projekt-ID:</p>
+                <p>6b26ece4003837a344b4</p>
+            </div>
+
+            <div class="admin-card">
+                <h3>E-Mail-Verifizierung</h3>
+                <p id="verification"></p>
+            </div>
+
+            <div class="admin-card">
+                <h3>Admin-Berechtigung</h3>
+                <p id="adminRole"></p>
+            </div>
+
+            <div class="admin-card">
+                <h3>Benutzerverwaltung</h3>
+                <p>Benutzer in Appwrite verwalten.</p>
+
+                <a
+                    href="https://cloud.appwrite.io"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Appwrite Console öffnen
+                </a>
+            </div>
+
+            <div class="admin-card">
+                <h3>Kontoeinstellungen</h3>
+                <p>Dein eigenes Konto bearbeiten.</p>
+
+                <a href="dashboard.html">
+                    Mein Konto
+                </a>
+            </div>
+
+        </div>
+
+        <div class="section">
+
+            <h2>Aktionen</h2>
+
+            <button id="refresh">
+                Daten aktualisieren
+            </button>
+
+            <button id="website">
+                Meine Website öffnen
+            </button>
+
+            <button id="logout" class="danger">
+                Abmelden
+            </button>
+
+        </div>
+
+    </div>
+
+</main>
+
+<script type="module">
+
+import {
+    account,
+    WEBSITE_URL,
+    show
+} from "./appwrite.js";
+
+const content = document.getElementById("adminContent");
+
+async function loadAdmin() {
+
+    content.hidden = true;
+
+    try {
+
+        const user = await account.get();
+
+        // Admin-Berechtigung überprüfen
+        if (!user.labels?.includes("admin")) {
+
+            show(
+                "Zugriff verweigert: Du bist kein Administrator.",
+                true
+            );
+
+            return;
+        }
+
+        document.getElementById("welcome").textContent =
+            "Willkommen, " + (user.name || user.email) + "!";
+
+        document.getElementById("adminName").textContent =
+            "Name: " + (user.name || "Nicht angegeben");
+
+        document.getElementById("adminEmail").textContent =
+            "E-Mail: " + user.email;
+
+        document.getElementById("verification").textContent =
+            user.emailVerification
+                ? "E-Mail bestätigt"
+                : "E-Mail nicht bestätigt";
+
+        document.getElementById("adminRole").textContent =
+            "Admin-Label vorhanden";
+
+        content.hidden = false;
+
+        show("Administrator erfolgreich angemeldet.");
+
+    } catch (error) {
+
+        show("Bitte melde dich zuerst an.", true);
+
+        window.location.replace("login.html");
+
+    }
+}
+
+// Aktualisieren
+document.getElementById("refresh").addEventListener(
+    "click",
+    loadAdmin
+);
+
+// Website öffnen
+document.getElementById("website").addEventListener(
+    "click",
+    () => {
+        window.location.assign(WEBSITE_URL);
+    }
+);
+
+// Abmelden
+document.getElementById("logout").addEventListener(
+    "click",
+    async () => {
+
+        try {
+
+            await account.deleteSession({
+                sessionId: "current"
+            });
+
+            window.location.replace("login.html");
+
+        } catch (error) {
+
+            show(error.message, true);
+
+        }
+
+    }
+);
+
+loadAdmin();
+
+</script>
+
+</body>
+</html>
